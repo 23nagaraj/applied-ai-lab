@@ -1,0 +1,41 @@
+// Continuous evaluation: failover rules, drills, routing and alerts. Needs the dev server (MOCK_PROVIDERS=1, LAB_KEY=testkey).
+import { status } from "../lib/lab/health.js";
+import { useCase } from "../lib/lab/usecases.js";
+let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const uc = useCase("triage"), plan = { uc, pick: { key: "a", label: "Model A", lab: "Lab 1" }, fallback: { key: "b", label: "Model B", lab: "Lab 2" } };
+const H = (...xs) => xs.map(([model, pass, error]) => ({ useCase: "triage", model, pass, error: error || null }));
+ok(status(plan, []).state === "unchecked", "no checks: not checked yet, chosen model serves");
+ok(status(plan, H(["a", true])).state === "healthy", "a pass: healthy");
+ok(status(plan, H(["a", false], ["a", true])).state === "watching", "one failure: watching, chosen model still serves");
+const fo = status(plan, H(["a", false], ["a", false], ["b", true]));
+ok(fo.state === "failed-over" && fo.active.key === "b", "two failures: switched to the fallback");
+ok(status(plan, H(["a", true], ["a", true], ["a", false], ["a", false])).state === "healthy", "two passes after a failover: switched back");
+ok(status(plan, H(["a", false, "429"], ["a", false, "429"], ["b", false])).state === "needs-human", "both failing: routed to people");
+ok(/not answering/.test(status(plan, H(["a", false, "503: overloaded"], ["a", false, "503"])).reason), "outage named as not answering");
+
+const base = `http://localhost:${process.env.PORT || 3001}`, H2 = { "content-type": "application/json", "x-lab-key": "testkey" };
+const post = (b, k = H2) => fetch(base + "/api/health-check", { method: "POST", headers: k, body: JSON.stringify(b) });
+// benchmark triage first so it has a chosen model
+for (const c of useCase("triage").cases) await fetch(base + "/api/lab-run", { method: "POST", headers: H2, body: JSON.stringify({ useCase: "triage", caseId: c.id, models: ["claude-haiku", "gpt-fast", "gemini-fast", "grok"] }) });
+let h = await (await fetch(base + "/api/health")).json();
+const tri = () => h.useCases.find(u => u.id === "triage");
+ok(tri().pick && tri().fallback && tri().pick.lab !== tri().fallback.lab, `triage plan: ${tri().pick?.label} with fallback ${tri().fallback?.label}`);
+ok((await post({}, { "content-type": "application/json", "x-lab-key": "wrong" })).status === 401, "health check needs the lab key");
+ok((await fetch(base + "/api/health-check")).status === 401, "scheduled call without CRON_SECRET is refused");
+const run = await (await post({})).json();
+ok(run.checked >= 2, `health check ran ${run.checked} checks, ${run.passed} passed`);
+h = await (await fetch(base + "/api/health")).json();
+ok(["healthy", "watching"].includes(tri().state), `after the check triage is ${tri().label}`);
+let route = await (await fetch(base + "/api/route?useCase=triage")).json();
+ok(route.model === tri().pick.key, `route serves the chosen model (${route.label})`);
+const d = await (await post({ drill: "start", useCase: "triage" })).json();
+ok(d.status.state === "failed-over" && d.alerts.length === 1, `drill: ${d.status.reason}`);
+route = await (await fetch(base + "/api/route?useCase=triage")).json();
+ok(route.model === tri().fallback.key, `route now serves the fallback (${route.label})`);
+const e = await (await post({ drill: "end" })).json();
+route = await (await fetch(base + "/api/route?useCase=triage")).json();
+ok(route.model === tri().pick.key && e.alerts.length === 1, "drill ended: back to the chosen model, alert recorded");
+ok((await fetch(base + "/api/route?useCase=nope")).status === 400, "unknown use case refused");
+h = await (await fetch(base + "/api/health")).json();
+ok(h.alerts.length >= 2, `${h.alerts.length} status changes listed`);
+console.log(fails ? `${fails} FAILED` : "ALL PASS"); process.exit(fails ? 1 : 0);
