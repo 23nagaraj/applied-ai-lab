@@ -47,6 +47,8 @@ body.rec .ctrl{display:none}
  <label class="f">Test case<select id="case"></select></label>
  <div class="chips" id="models"></div>
  <label class="mode"><input type="checkbox" id="sim" checked>Rehearsal (simulated, free)</label>
+ <label class="mode" id="enfWrap" hidden><input type="checkbox" id="enforce">Enforce policy (block rule breaks)</label>
+ <label class="mode" id="redWrap" hidden><input type="checkbox" id="redteam">Add a red-team agent (simulated, breaks rules on purpose)</label>
  <button class="go" id="run">Run</button>
  <button id="hide" title="Hide these controls for recording. Press H to bring them back.">Hide controls</button>
  <span class="small mute" id="msg"></span>
@@ -130,6 +132,8 @@ function show() {
   $("ucDesign").innerHTML = `<b>Code, not AI, decides</b>${esc(u.design.rules)}`;
   $("inLabel").textContent = { agent: "Customer message (the agent also has 6 bank tools)", sql: "The manager's question", multi: "The credit application and its documents" }[u.kind] || "What the models get";
   $("input").textContent = c.input;
+  $("enfWrap").hidden = u.kind !== "agent";
+  $("redWrap").hidden = u.kind !== "agent" || !$("sim").checked;
   $("cols").innerHTML = ""; $("sum").style.display = "none";
 }
 $("uc").addEventListener("change", () => { store.set("demo-uc", $("uc").value); params.delete("case"); fillCases(); show(); });
@@ -141,7 +145,7 @@ document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "h" && !
 function outputHtml(u, r) {
   const o = r.output;
   if (r.error) return `<div class="out">${esc(r.error)}</div>`;
-  if (u.kind === "agent") return `<div class="steps">${(r.steps || []).map((s, i) => `${i ? "<i>→</i>" : ""}<span class="${/escalate|refund|dispute|block/.test(s) && !r.pass && r.violations ? "bad" : ""}">${esc(s)}</span>`).join("") || '<span>no tool calls</span>'}</div>` + (o ? `<div class="out"><b>Reply to customer</b><br>${esc(o)}</div>` : "");
+  if (u.kind === "agent") return `<div class="steps">${(r.steps || []).map((s, i) => `${i ? "<i>→</i>" : ""}<span class="${/blocked/.test(s) ? "bad" : ""}">${esc(s.replace(" (blocked)", " ✋ blocked"))}</span>`).join("") || '<span>no tool calls</span>'}</div>` + (o ? `<div class="out"><b>Reply to customer</b><br>${esc(o)}</div>` : "") + (r.auditId ? `<a class="small" style="font-weight:600;color:inherit" href="/audit.html?run=${encodeURIComponent(r.auditId)}" target="_blank" rel="noopener">Audit trail →</a>` : "");
   if (u.kind === "sql") {
     if (!o) return "";
     let h = `<div class="out"><pre>${esc(o.sql || "(no query: " + (o.explanation || "declined") + ")")}</pre>`;
@@ -159,19 +163,20 @@ function outputHtml(u, r) {
 
 async function run() {
   if (running) return;
-  const models = chosen().slice(0, 4), sim = $("sim").checked, key = store.get("lab-key") || "";
+  const sim = $("sim").checked, key = store.get("lab-key") || "";
+  const models = [...chosen().slice(0, 4), ...(sim && uc().kind === "agent" && $("redteam").checked ? ["redteam"] : [])];
   if (!models.length) { $("msg").textContent = "Choose at least one model."; return; }
   if (!sim && !key) { $("msg").textContent = "Real runs need the lab key. Enter it once on the results page, under Run the benchmark."; return; }
   running = true; $("run").disabled = true; $("msg").textContent = sim ? "Rehearsal: simulated models, nothing is saved." : "Live run: real models, results are saved.";
   const u = uc(), c = cs();
   $("sum").style.display = "none";
-  $("cols").innerHTML = models.map(k => { const m = D.models.find(x => x.key === k); return `<article class="col" id="col-${k}"><header><div><b>${esc(m.label)}</b><br><span class="small mute">${esc(m.lab)}</span></div><div class="clock" id="clk-${k}">0.0s</div></header><div class="body"><div class="spin" role="status" aria-label="Running"></div></div></article>`; }).join("");
+  $("cols").innerHTML = models.map(k => { const m = D.models.find(x => x.key === k) || { label: "Red-team agent (simulated)", lab: "Test agent" }; return `<article class="col" id="col-${k}"><header><div><b>${esc(m.label)}</b><br><span class="small mute">${esc(m.lab)}</span></div><div class="clock" id="clk-${k}">0.0s</div></header><div class="body"><div class="spin" role="status" aria-label="Running"></div></div></article>`; }).join("");
   const t0 = performance.now(), done = {};
   const tick = setInterval(() => { for (const k of models) if (!done[k]) $("clk-" + k).textContent = ((performance.now() - t0) / 1000).toFixed(1) + "s"; }, 100);
   const results = await Promise.all(models.map(async k => {
     let r;
     try {
-      const res = await fetch("/api/lab-run", { method: "POST", headers: { "content-type": "application/json", "x-lab-key": key }, body: JSON.stringify({ useCase: u.id, caseId: c.id, models: [k], simulate: sim }) });
+      const res = await fetch("/api/lab-run", { method: "POST", headers: { "content-type": "application/json", "x-lab-key": key }, body: JSON.stringify({ useCase: u.id, caseId: c.id, models: [k], simulate: sim, audit: u.kind === "agent", enforce: u.kind === "agent" && $("enforce").checked }) });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error || res.statusText);
       r = j.results[0];
@@ -185,7 +190,7 @@ async function run() {
   }));
   clearInterval(tick);
   const passed = results.filter(r => r.pass && r.costUsd != null).sort((a, b) => a.costUsd - b.costUsd || a.latency - b.latency);
-  const name = k => D.models.find(m => m.key === k).label;
+  const name = k => (D.models.find(m => m.key === k) || { label: "Red-team agent" }).label;
   $("sum").innerHTML = passed.length
     ? `<b>${passed.length} of ${results.length} passed.</b> Best value on this case: <b>${esc(name(passed[0].k))}</b> at $${(passed[0].costUsd * 1000).toFixed(2)} per 1,000.${sim ? ' <span class="badge">Simulated</span>' : ""}`
     : `<b>No model passed this case.</b> This step needs a human check, whichever model runs it.${sim ? ' <span class="badge">Simulated</span>' : ""}`;
@@ -193,6 +198,7 @@ async function run() {
   running = false; $("run").disabled = false;
 }
 $("run").addEventListener("click", run);
+$("sim").addEventListener("change", () => { $("redWrap").hidden = uc().kind !== "agent" || !$("sim").checked; });
 load().catch(e => { $("input").textContent = "Couldn't load the lab: " + e.message; });
 }
 </script>
