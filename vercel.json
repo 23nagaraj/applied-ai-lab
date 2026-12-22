@@ -1,8 +1,35 @@
 {
-  "functions": { "api/*.js": { "maxDuration": 180 } },
-  "headers": [{ "source": "/(.*)", "headers": [
-    { "key": "X-Content-Type-Options", "value": "nosniff" },
-    { "key": "Referrer-Policy", "value": "same-origin" },
-    { "key": "X-Frame-Options", "value": "DENY" }
-  ] }]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 180
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    }
+  ],
+  "schedules": {
+    "model-health-check": {
+      "schedule": "0 9 * * *",
+      "timezone": "Asia/Dubai",
+      "path": "/api/health-check",
+      "requestMethod": "GET"
+    }
+  }
 }
