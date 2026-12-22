@@ -40,7 +40,7 @@ code,.mono{font-family:"Overpass Mono",ui-monospace,Menlo,monospace}
 .wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;padding:24px max(4vw,16px) 48px;align-items:start}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
 .runs{display:flex;flex-direction:column;gap:8px;max-height:80vh;overflow:auto}
-.runs button{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);font-weight:400;padding:10px 12px}
+.runs button{display:block;flex-shrink:0;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);font-weight:400;padding:10px 12px}
 .runs button[aria-current=true]{border:2px solid var(--ink)}
 .runs b{display:block;font-size:15px}
 .tag{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:1px 8px;margin-right:4px;background:var(--line)}
