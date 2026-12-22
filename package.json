@@ -1,0 +1,17 @@
+{
+  "name": "applied-ai-lab",
+  "version": "1.0.0",
+  "description": "Applied AI Architect Lab: seven banking AI use cases tested across Anthropic, OpenAI, Google and xAI models",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "bash test/run-local.sh",
+    "dev": "KEEP=1 bash test/run-local.sh"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
