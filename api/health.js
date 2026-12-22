@@ -9,7 +9,7 @@ export default async function handler(req, res) {
   res.setHeader("cache-control", "no-store");
   send(res, 200, {
     lastCheck: h.find(x => !x.drill)?.at || null,
-    schedule: "Daily at 05:00 UTC (09:00 Dubai)",
+    schedule: "Daily at 09:00 Dubai time",
     useCases: ps.map(p => { const s = status(p, h); return { id: p.uc.id, title: p.uc.title, pick: p.pick, fallback: p.fallback, state: s.state, label: LABELS[s.state],
       active: s.active, reason: s.reason, drill: !!s.drill, nextCase: dailyCase(p.uc).title,
       pickChecks: (s.pickChecks || []).map(({ at, pass, error, caseTitle, detail, drill }) => ({ at, pass, error, caseTitle, detail, drill })),

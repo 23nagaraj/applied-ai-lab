@@ -1,4 +1,4 @@
-// Runs the daily health check: one test case per use case (a different one each day) on the chosen
+// Runs the daily health check (Vercel Schedule "model-health-check", 09:00 Dubai): one test case per use case (a different one each day) on the chosen
 // model and its fallback, about 14 runs. Records results, and an alert whenever a use case's status changes.
 //   GET  from Vercel Cron, with header Authorization: Bearer <CRON_SECRET>  (set CRON_SECRET in Vercel)
 //   POST from the owner, header x-lab-key: <LAB_KEY>
