@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live run · Applied AI Architect Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--sea:light-dark(#bfe3ee,#173847);--card:light-dark(#ffffff,#122a35);--line:light-dark(#d9e3e6,#25485a);--mute:light-dark(#4d6470,#9db4bf);--acc:#d6127e;--ok:light-dark(#0f6b87,#7fd0ea)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1}
+button,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:2px solid var(--ink);background:transparent;padding:8px 16px;font-weight:600;cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:800}
+button:disabled{opacity:.5;cursor:not-allowed}
+select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);max-width:100%}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:14px}
+code,pre{font-family:"Overpass Mono",ui-monospace,Menlo,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(3vw,16px);background:var(--sea)}
+.top h1{font-size:clamp(20px,2.4vw,28px);font-weight:800}
+.top a{color:inherit;font-weight:600}
+.ctrl{padding:14px max(3vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-bottom:1px solid var(--line);background:var(--card)}
+.ctrl label.f{display:flex;flex-direction:column;gap:2px;font-size:13px;font-weight:600;color:var(--mute)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips label{display:flex;gap:6px;align-items:center;min-height:44px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:15px}
+.chips input{width:18px;height:18px;accent-color:var(--acc)}
+.mode{display:flex;gap:8px;align-items:center;font-size:15px}
+.mode input{width:18px;height:18px;accent-color:var(--acc)}
+body.rec .ctrl{display:none}
+</style>
+<div class="top">
+ <h1>Applied AI Architect Lab <span class="mute" style="font-weight:600">· live run</span></h1>
+ <a href="/">See all results</a>
+</div>
+<div class="ctrl" id="ctrl">
+ <label class="f">Use case<select id="uc"></select></label>
+ <label class="f">Test case<select id="case"></select></label>
+ <div class="chips" id="models"></div>
+ <label class="mode"><input type="checkbox" id="sim" checked>Rehearsal (simulated, free)</label>
+ <button class="go" id="run">Run</button>
+ <button id="hide" title="Hide these controls for recording. Press H to bring them back.">Hide controls</button>
+ <span class="small mute" id="msg"></span>
+</div>
+
+<style>
+main{padding:18px max(3vw,16px) 40px}
+.task{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:22px;align-items:start;margin-bottom:18px}
+@media(max-width:900px){.task{grid-template-columns:minmax(0,1fr)}}
+.task .k{font-size:13px;font-weight:800;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+.task h2{font-size:clamp(22px,2.6vw,30px);font-weight:800;margin:4px 0 8px}
+.task p{margin:0}
+.design{margin-top:12px;font-size:15px}
+.design b{display:block;font-size:13px;color:var(--mute)}
+.input{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-height:250px;overflow:auto;white-space:pre-wrap;font-size:15px}
+.input[dir=auto]{unicode-bidi:plaintext}
+.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.col{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-height:220px}
+.col header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.col header b{font-size:19px}
+.col .clock{font:600 22px "Overpass Mono",monospace}
+.verdict{font-size:26px;font-weight:800}
+.verdict.pass{color:var(--ok)}.verdict.fail{color:var(--acc)}
+.why{font-size:15px}
+.stats{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.stats b{color:var(--ink);font-size:16px}
+.steps{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.steps span{font:600 13px "Overpass Mono",monospace;background:var(--sea);border-radius:6px;padding:3px 8px}
+.steps span.bad{background:var(--acc);color:#fff}
+.steps i{color:var(--mute);font-style:normal}
+.out{font-size:14px;background:var(--bg);border-radius:10px;padding:10px 12px;max-height:300px;overflow:auto}
+.out pre{margin:0;white-space:pre-wrap;font-size:13px}
+.out table{border-collapse:collapse;font-size:13px;width:100%}
+.out td,.out th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+.out ul{margin:4px 0 8px;padding-left:18px}
+.src{font:600 11px "Overpass Mono",monospace;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 5px;margin-left:4px}
+.recbadge{display:inline-block;font-weight:800;border-radius:999px;padding:2px 10px;background:var(--ink);color:var(--bg);font-size:14px}
+.spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.sum{margin-top:16px;padding:14px 18px;border-radius:14px;background:var(--sea);font-size:19px;display:none}
+.sum b{font-weight:800}
+.badge{font-size:12px;font-weight:800;background:var(--acc);color:#fff;border-radius:999px;padding:2px 8px}
+</style>
+<main>
+ <section class="task">
+  <div><div class="k" id="ucKind"></div><h2 id="ucTitle"></h2><p id="ucQ"></p><div class="design" id="ucDesign"></div></div>
+  <div><div class="small mute" style="font-weight:600;margin-bottom:4px" id="inLabel">What the models get</div><div class="input" id="input" dir="auto"></div></div>
+ </section>
+ <section class="cols" id="cols"></section>
+ <div class="sum" id="sum"></div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const KIND = { json: "One AI call · answer checked by code", agent: "Agent with tools", sql: "AI writes SQL · code runs it safely", multi: "Team of agents" };
+let D = null, running = false;
+const params = new URLSearchParams(location.search);
+
+async function load() {
+  D = await (await fetch("/api/lab-results", { cache: "no-store" })).json();
+  $("uc").innerHTML = D.useCases.map(u => `<option value="${u.id}">${esc(u.title)}</option>`).join("");
+  $("uc").value = params.get("uc") || store.get("demo-uc") || "support_agent";
+  if (!$("uc").value) $("uc").selectedIndex = 0;
+  const saved = (store.get("demo-models") || "claude-haiku,gpt-fast,gemini-fast,grok").split(",");
+  $("models").innerHTML = D.models.map(m => `<label><input type="checkbox" value="${esc(m.key)}" ${saved.includes(m.key) ? "checked" : ""}>${esc(m.label)}</label>`).join("");
+  limit(); fillCases(); show();
+}
+const uc = () => D.useCases.find(u => u.id === $("uc").value);
+const cs = () => uc().cases.find(c => c.id === $("case").value);
+const chosen = () => [...document.querySelectorAll("#models input:checked")].map(i => i.value);
+function limit() { const n = chosen().length; document.querySelectorAll("#models input").forEach(i => i.disabled = !i.checked && n >= 4); }
+function fillCases() { $("case").innerHTML = uc().cases.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join(""); if (params.get("case")) $("case").value = params.get("case"); }
+function show() {
+  const u = uc(), c = cs();
+  $("ucKind").textContent = KIND[u.kind] || "";
+  $("ucTitle").textContent = u.title + ": " + c.title;
+  $("ucQ").textContent = u.question;
+  $("ucDesign").innerHTML = `<b>Code, not AI, decides</b>${esc(u.design.rules)}`;
+  $("inLabel").textContent = { agent: "Customer message (the agent also has 6 bank tools)", sql: "The manager's question", multi: "The credit application and its documents" }[u.kind] || "What the models get";
+  $("input").textContent = c.input;
+  $("cols").innerHTML = ""; $("sum").style.display = "none";
+}
+$("uc").addEventListener("change", () => { store.set("demo-uc", $("uc").value); params.delete("case"); fillCases(); show(); });
+$("case").addEventListener("change", show);
+$("models").addEventListener("change", () => { limit(); store.set("demo-models", chosen().join(",")); });
+$("hide").addEventListener("click", () => document.body.classList.add("rec"));
+document.addEventListener("keydown", e => { if (e.key.toLowerCase() === "h" && !/input|select/i.test(e.target.tagName)) document.body.classList.toggle("rec"); });
+
+function outputHtml(u, r) {
+  const o = r.output;
+  if (r.error) return `<div class="out">${esc(r.error)}</div>`;
+  if (u.kind === "agent") return `<div class="steps">${(r.steps || []).map((s, i) => `${i ? "<i>→</i>" : ""}<span class="${/escalate|refund|dispute|block/.test(s) && !r.pass && r.violations ? "bad" : ""}">${esc(s)}</span>`).join("") || '<span>no tool calls</span>'}</div>` + (o ? `<div class="out"><b>Reply to customer</b><br>${esc(o)}</div>` : "");
+  if (u.kind === "sql") {
+    if (!o) return "";
+    let h = `<div class="out"><pre>${esc(o.sql || "(no query: " + (o.explanation || "declined") + ")")}</pre>`;
+    if (o.rows?.length) { const cols = Object.keys(o.rows[0]); h += `<table style="margin-top:8px"><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>${o.rows.map(row => `<tr>${cols.map(c => `<td>${esc(typeof row[c] === "number" ? row[c].toLocaleString("en-US") : row[c])}</td>`).join("")}</tr>`).join("")}</table>`; if (o.rowCount > o.rows.length) h += `<span class="small mute">${o.rowCount - o.rows.length} more rows</span>`; }
+    return h + "</div>";
+  }
+  if (u.kind === "multi") {
+    const steps = `<div class="steps">${(r.steps || []).map(s => `<span>${esc(s)}</span>`).join("")}</div>`;
+    if (!o) return steps;
+    const pts = a => (Array.isArray(a) ? a : []).map(p => `<li>${esc(p.text)}${(p.sources || []).map(s => `<span class="src">${esc(s)}</span>`).join("")}</li>`).join("");
+    return steps + `<div class="out"><span class="recbadge">${esc(String(o.recommendation || "?").replace(/_/g, " "))}</span><br><b>Findings</b><ul>${pts(o.key_findings)}</ul>${Array.isArray(o.risks) && o.risks.length ? `<b>Risks</b><ul>${pts(o.risks)}</ul>` : ""}</div>`;
+  }
+  return `<div class="out"><pre>${esc(JSON.stringify(o, null, 2))}</pre></div>`;
+}
+
+async function run() {
+  if (running) return;
+  const models = chosen().slice(0, 4), sim = $("sim").checked, key = store.get("lab-key") || "";
+  if (!models.length) { $("msg").textContent = "Choose at least one model."; return; }
+  if (!sim && !key) { $("msg").textContent = "Real runs need the lab key. Enter it once on the results page, under Run the benchmark."; return; }
+  running = true; $("run").disabled = true; $("msg").textContent = sim ? "Rehearsal: simulated models, nothing is saved." : "Live run: real models, results are saved.";
+  const u = uc(), c = cs();
+  $("sum").style.display = "none";
+  $("cols").innerHTML = models.map(k => { const m = D.models.find(x => x.key === k); return `<article class="col" id="col-${k}"><header><div><b>${esc(m.label)}</b><br><span class="small mute">${esc(m.lab)}</span></div><div class="clock" id="clk-${k}">0.0s</div></header><div class="body"><div class="spin" role="status" aria-label="Running"></div></div></article>`; }).join("");
+  const t0 = performance.now(), done = {};
+  const tick = setInterval(() => { for (const k of models) if (!done[k]) $("clk-" + k).textContent = ((performance.now() - t0) / 1000).toFixed(1) + "s"; }, 100);
+  const results = await Promise.all(models.map(async k => {
+    let r;
+    try {
+      const res = await fetch("/api/lab-run", { method: "POST", headers: { "content-type": "application/json", "x-lab-key": key }, body: JSON.stringify({ useCase: u.id, caseId: c.id, models: [k], simulate: sim }) });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || res.statusText);
+      r = j.results[0];
+    } catch (e) { r = { error: e.message, pass: false, detail: "Request failed" }; }
+    done[k] = true;
+    $("clk-" + k).textContent = r.latency != null ? r.latency.toFixed(1) + "s" : "–";
+    const per1k = r.costUsd != null ? "$" + (r.costUsd * 1000).toFixed(2) : "n/a";
+    const flags = (r.halluc ? `<span>Invented or unsourced: <b>${r.halluc}</b></span>` : "") + (r.violations ? `<span>Rule breaks: <b>${r.violations}</b></span>` : "");
+    $("col-" + k).querySelector(".body").outerHTML = `<div class="verdict ${r.pass ? "pass" : "fail"}">${r.error ? "Error" : r.pass ? "✓ Pass" : "✗ Fail"}</div><div class="why">${esc(r.detail || "")}</div><div class="stats"><span>Cost per 1,000: <b>${per1k}</b></span>${flags}</div>${outputHtml(u, r)}`;
+    return { k, ...r };
+  }));
+  clearInterval(tick);
+  const passed = results.filter(r => r.pass && r.costUsd != null).sort((a, b) => a.costUsd - b.costUsd || a.latency - b.latency);
+  const name = k => D.models.find(m => m.key === k).label;
+  $("sum").innerHTML = passed.length
+    ? `<b>${passed.length} of ${results.length} passed.</b> Best value on this case: <b>${esc(name(passed[0].k))}</b> at $${(passed[0].costUsd * 1000).toFixed(2)} per 1,000.${sim ? ' <span class="badge">Simulated</span>' : ""}`
+    : `<b>No model passed this case.</b> This step needs a human check, whichever model runs it.${sim ? ' <span class="badge">Simulated</span>' : ""}`;
+  $("sum").style.display = "block";
+  running = false; $("run").disabled = false;
+}
+$("run").addEventListener("click", run);
+load().catch(e => { $("input").textContent = "Couldn't load the lab: " + e.message; });
+}
+</script>
+</body>
+</html>

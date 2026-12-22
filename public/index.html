@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applied AI Architect Lab</title>
+<meta name="description" content="Five retail-banking AI use cases tested across Anthropic, OpenAI, Google and xAI models, with an evidence-based architecture: which model for which job, with a fallback, cost and guardrails.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--sea:light-dark(#bfe3ee,#173847);--card:light-dark(#ffffff,#122a35);--line:light-dark(#d9e3e6,#25485a);--mute:light-dark(#4d6470,#9db4bf);--acc:#d6127e;--ok:light-dark(#11718f,#7fd0ea)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+h3{font-size:19px;font-weight:800}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+a{color:inherit}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:2px solid var(--ink);background:transparent;padding:8px 16px;font-weight:600;cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mute{color:var(--mute)}.small{font-size:14px}.err{color:var(--acc);font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;margin-left:8px!important;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:var(--acc);color:#fff;margin:2px 4px 0 0}
+.tag.alt{background:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{background:var(--sea)}
+header p{max-width:70ch;margin:12px 0 0;font-size:17px}
+.facts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.facts span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px}
+</style>
+<header class="band">
+ <div class="wrap">
+  <h1>Applied AI Architect Lab</h1>
+  <p>Which AI model should do which job in a bank? Seven everyday retail-banking use cases, each tested on models from Anthropic, OpenAI, Google and xAI against an answer key. The result is an evidence-based design: the model for each job, a fallback from another lab, the cost, and the guardrails.</p>
+  <div class="facts"><span>7 use cases</span><span id="nCases">35 test cases</span><span>4 AI labs</span><span>Fictional bank · synthetic data</span></div>
+  <p style="margin-top:18px"><a href="/demo.html" style="font-weight:800">Watch a live run side by side →</a></p>
+ </div>
+</header>
+
+<style>
+#blueprint{background:var(--card);border-bottom:1px solid var(--line)}
+.flow{display:grid;gap:12px;margin-top:22px}
+.lane{display:grid;grid-template-columns:minmax(0,1.1fr) auto minmax(0,1.2fr) auto minmax(0,1.5fr) auto minmax(0,.9fr);gap:10px;align-items:stretch}
+.lane>div{border-radius:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--line)}
+.lane .uc{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lane .uc b{display:block;font-size:17px}
+.lane .ai{border:2px solid var(--acc)}
+.lane .ai b{display:block}
+.lane .arrow{background:none;border:0;padding:0;display:grid;place-items:center;color:var(--mute);font-size:22px}
+.lane .k{font-size:12px;font-weight:800;color:var(--mute);display:block;margin-bottom:2px}
+.lanehead{display:grid;grid-template-columns:minmax(0,1.1fr) auto minmax(0,1.2fr) auto minmax(0,1.5fr) auto minmax(0,.9fr);gap:10px;font-size:13px;font-weight:800;color:var(--mute)}
+.lanehead span:nth-child(even){width:22px}
+@media(max-width:900px){.lane,.lanehead{grid-template-columns:minmax(0,1fr)}.lane .arrow{transform:rotate(90deg);height:18px}.lanehead{display:none}}
+.empty{padding:28px;text-align:center;border:2px dashed var(--line);border-radius:14px;color:var(--mute)}
+</style>
+<section class="band" id="blueprint">
+ <div class="wrap">
+  <h2 id="bpTitle">The architecture</h2>
+  <p class="mute" id="bpLead">Run the benchmark to fill in the models. The design below already shows what AI does and what rules decide in each use case.</p>
+  <div class="lanehead" aria-hidden="true"><span>Use case</span><span></span><span>AI step · chosen model</span><span></span><span>Rules decide</span><span></span><span>Cost / 1,000</span></div>
+  <div class="flow" id="flow"></div>
+ </div>
+</section>
+
+<style>
+#detail .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 20px}
+#detail .tabs button{border-width:1px;border-color:var(--line)}
+#detail .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.q{font-size:20px;font-weight:600;max-width:70ch;margin:0 0 16px}
+.design{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:16px 0 26px}
+.design div{border-top:4px solid var(--ink);padding-top:8px}
+.design div:first-child{border-color:var(--acc)}
+.design h3{font-size:16px;margin-bottom:4px}
+.design p{margin:0}
+.rec{background:var(--sea);border-radius:14px;padding:16px 18px;margin:0 0 22px}
+.rec b{font-size:19px}
+.matrix td.cell{text-align:center;font-weight:800;cursor:help;white-space:nowrap}
+.matrix td.pass{color:var(--ok)}.matrix td.fail{color:var(--acc)}
+.matrix td.case{min-width:220px}
+.matrix button.link{border:0;min-height:0;padding:0;text-decoration:underline;font-weight:600;text-align:left}
+dialog{max-width:min(720px,92vw);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:20px}
+dialog pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);padding:12px;border-radius:8px;max-height:60vh;overflow:auto}
+</style>
+<section class="band" id="detail">
+ <div class="wrap">
+  <h2>The evidence, use case by use case</h2>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="ucBody"></div>
+ </div>
+</section>
+<dialog id="dlg"><h3 id="dlgT"></h3><pre id="dlgB"></pre><button id="dlgX">Close</button></dialog>
+
+<style>
+#owner{background:var(--card);border-top:1px solid var(--line)}
+#owner details summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px}
+.orow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.orow input[type=password]{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);flex:1 1 220px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips label{display:flex;gap:8px;align-items:center;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:15px}
+.chips input{width:18px;height:18px;accent-color:var(--acc)}
+#log{font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:10px;padding:10px;max-height:220px;overflow:auto;margin-top:12px;white-space:pre-wrap}
+.bar{height:10px;background:var(--sea);border-radius:5px;overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;background:var(--acc);width:0}
+footer.band{font-size:14px;color:var(--mute)}
+</style>
+<section class="band" id="owner">
+ <div class="wrap">
+  <details>
+   <summary>Run the benchmark (owner only)</summary>
+   <p class="small mute">Runs spend the owner's API credit, so they need the lab key. Results are saved and shown to every visitor.</p>
+   <div class="orow"><input type="password" id="labkey" placeholder="Lab key" autocomplete="off"><button id="saveKey">Use key</button></div>
+   <div class="chips" id="mchips"></div>
+   <p class="small mute">Choose up to 6 models. One fast model per lab gives a fair first comparison.</p>
+   <div class="orow">
+    <button class="go" id="runOne">Run this use case</button>
+    <button id="runAll">Run all five</button>
+    <button id="clear">Clear this use case</button>
+   </div>
+   <div class="bar"><i id="prog"></i></div>
+   <div id="log">Ready.</div>
+  </details>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">
+ <p>Horizon Bank is fictional and every test case is synthetic. Pass means the model's answer matched the answer key exactly; invented facts and rule breaks are counted separately. Built by an applied-AI architect as a working demonstration, not financial or regulatory advice. Also see the <a href="https://einvoice-checker-ten.vercel.app">UAE e-invoice checker</a>.</p>
+</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+let DATA = null, current = store.get("lab-tab") || "extraction", labKey = store.get("lab-key"), running = false;
+const pct = x => Math.round(x * 100) + "%";
+const usd = x => x == null ? "n/a" : "$" + (x < 10 ? x.toFixed(2) : x.toFixed(0));
+
+async function load() {
+  try { DATA = await (await fetch("/api/lab-results", { cache: "no-store" })).json(); }
+  catch (e) { $("ucBody").innerHTML = `<p class="err">Couldn't load results: ${esc(e.message)}</p>`; return; }
+  $("nCases").textContent = DATA.useCases.reduce((s, u) => s + u.cases.length, 0) + " test cases";
+  renderBlueprint(); renderTabs(); renderUC(); renderChips();
+}
+
+function cardOf(uc, key) { return uc.cards.find(c => c.model === key); }
+
+function renderBlueprint() {
+  const done = DATA.useCases.filter(u => u.recommendation);
+  if (done.length) {
+    const total = done.reduce((s, u) => s + (cardOf(u, u.recommendation.pick)?.costPer1000 || 0), 0);
+    const labs = [...new Set(done.map(u => u.recommendation.pickLab))];
+    $("bpTitle").textContent = labs.length > 1 ? `The architecture: ${labs.length} labs, each where it wins` : `The architecture: ${labs[0]} models win every tested job`;
+    $("bpLead").textContent = `${done.length} of ${DATA.useCases.length} use cases benchmarked. With the chosen models, running 1,000 of each task costs about ${usd(total)} in total.`;
+  }
+  $("flow").innerHTML = DATA.useCases.map(u => {
+    const r = u.recommendation, c = r && cardOf(u, r.pick);
+    const ai = r ? `<b>${esc(r.pickLabel)}</b><span class="small">${esc(r.pickLab)} · ${pct(c.passRate)} pass${r.fallbackLabel ? ` · fallback ${esc(r.fallbackLabel)}` : ""}</span>` : `<b class="mute">Not benchmarked yet</b>`;
+    return `<div class="lane"><div class="uc"><span class="k" style="color:inherit;opacity:.75">${esc({ agent: "Agent with tools", multi: "Team of agents", sql: "AI writes SQL" }[u.kind] || "AI task")}</span><b>${esc(u.title)}</b><span class="small">${esc(u.short)}</span></div>
+      <div class="arrow">→</div><div class="ai"><span class="k">AI step · chosen model</span>${ai}</div>
+      <div class="arrow">→</div><div><span class="k">Rules decide</span><span class="small">${esc(u.design.rules)}</span></div>
+      <div class="arrow">→</div><div><span class="k">Cost / 1,000</span><b>${c ? usd(c.costPer1000) : "–"}</b></div></div>`;
+  }).join("");
+}
+
+function renderTabs() {
+  $("tabs").innerHTML = DATA.useCases.map(u => `<button role="tab" data-id="${u.id}" aria-selected="${u.id === current}">${esc(u.title)}</button>`).join("");
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (!b) return; current = b.dataset.id; store.set("lab-tab", current); renderTabs(); renderUC(); });
+
+function renderUC() {
+  const u = DATA.useCases.find(x => x.id === current) || DATA.useCases[0];
+  const r = u.recommendation;
+  let h = `<p class="q">${esc(u.question)}</p>`;
+  h += `<div class="design"><div><h3>AI does</h3><p>${esc(u.design.ai)}</p></div><div><h3>Rules decide</h3><p>${esc(u.design.rules)}</p></div><div><h3>Guardrails</h3><p>${esc(u.design.guardrails)}</p></div></div>`;
+  if (r) {
+    const c = cardOf(u, r.pick);
+    h += `<div class="rec"><b>Pick: ${esc(r.pickLabel)} (${esc(r.pickLab)})</b>${r.fallbackLabel ? ` · fallback <b style="font-size:inherit">${esc(r.fallbackLabel)}</b> (${esc(r.fallbackLab)})` : ""}<br>${pct(c.passRate)} of test cases passed at ${usd(c.costPer1000)} per 1,000. ${esc(r.why)}</div>`;
+  }
+  if (!u.cards.length) {
+    h += `<div class="empty">No results yet for this use case. ${u.cases.length} test cases are ready to run.</div>`;
+  } else {
+    h += `<h3 style="margin:8px 0">Scorecard</h3><div class="scroll"><table><tr><th>Model</th><th class="n">Pass rate</th><th class="n">Avg score</th><th class="n">${u.kind === "agent" ? "Rule breaks" : "Invented facts"}</th><th class="n">Errors</th><th class="n">Avg time</th><th class="n">Cost / 1,000</th></tr>` +
+      u.cards.map(c => `<tr><td><b>${esc(c.label)}</b> <span class="small mute">${esc(c.lab)}</span>${r && r.pick === c.model ? '<span class="tag">Pick</span>' : ""}${r && r.fallback === c.model ? '<span class="tag alt">Fallback</span>' : ""}${c.complete ? "" : `<br><span class="small mute">${c.n} of ${u.cases.length} cases run</span>`}</td>
+        <td class="n">${pct(c.passRate)}</td><td class="n">${pct(c.avgScore)}</td><td class="n">${u.kind === "agent" ? c.violations : c.halluc}</td><td class="n">${c.errors}</td><td class="n">${c.avgLatency.toFixed(1)} s</td><td class="n">${usd(c.costPer1000)}</td></tr>`).join("") + `</table></div>`;
+    h += `<h3 style="margin:24px 0 8px">Every test case</h3><p class="small mute">✓ passed · ✗ failed. Hover or tap a mark for the reason; tap a case to see its input.</p><div class="scroll"><table class="matrix"><tr><th>Test case</th>${u.cards.map(c => `<th class="n">${esc(c.label)}</th>`).join("")}</tr>` +
+      u.cases.map(cs => `<tr><td class="case"><button class="link" data-case="${cs.id}">${esc(cs.title)}</button></td>${u.cards.map(c => { const x = c.rows[cs.id]; if (!x) return `<td class="cell mute">·</td>`; const tip = (x.error ? "Error: " + x.error : x.detail) + (x.steps ? " | tools: " + x.steps.join(" → ") : ""); return `<td class="cell ${x.pass ? "pass" : "fail"}" title="${esc(tip)}">${x.pass ? "✓" : "✗"}</td>`; }).join("")}</tr>`).join("") + `</table></div>`;
+  }
+  h += `<details style="margin-top:20px"><summary class="small" style="cursor:pointer;font-weight:600">See all ${u.cases.length} test inputs</summary><ul>${u.cases.map(cs => `<li><button class="link" style="border:0;min-height:0;padding:0;text-decoration:underline" data-case="${cs.id}">${esc(cs.title)}</button></li>`).join("")}</ul></details>`;
+  $("ucBody").innerHTML = h;
+}
+$("ucBody").addEventListener("click", e => {
+  const b = e.target.closest("[data-case]"); if (!b) return;
+  const u = DATA.useCases.find(x => x.id === current), cs = u.cases.find(c => c.id === b.dataset.case);
+  $("dlgT").textContent = cs.title; $("dlgB").textContent = cs.input;
+  try { $("dlg").showModal(); } catch { $("dlg").setAttribute("open", ""); }
+});
+$("dlgX").addEventListener("click", () => $("dlg").close());
+
+// ---- owner panel
+function renderChips() {
+  const saved = (store.get("lab-models") || "").split(",").filter(Boolean);
+  const defaults = ["claude-haiku", "gpt-fast", "gemini-fast", "grok"];
+  const pick = saved.length ? saved : defaults;
+  $("mchips").innerHTML = DATA.models.map(m => `<label><input type="checkbox" value="${esc(m.key)}" ${pick.includes(m.key) ? "checked" : ""}>${esc(m.label)} <span class="small mute">${esc(m.lab)}</span></label>`).join("");
+  if (labKey) $("labkey").value = labKey;
+}
+$("mchips").addEventListener("change", () => {
+  const sel = chosen();
+  document.querySelectorAll("#mchips input").forEach(i => { i.disabled = !i.checked && sel.length >= 6; });
+  store.set("lab-models", sel.join(","));
+});
+const chosen = () => [...document.querySelectorAll("#mchips input:checked")].map(i => i.value);
+$("saveKey").addEventListener("click", () => { labKey = $("labkey").value.trim() || null; store.set("lab-key", labKey); log(labKey ? "Lab key saved in this browser." : "Lab key cleared."); });
+const log = m => { const el = $("log"); el.textContent = (el.textContent === "Ready." ? "" : el.textContent + "\n") + m; el.scrollTop = el.scrollHeight; };
+const lock = b => { running = b; ["runOne", "runAll", "clear"].forEach(id => $(id).disabled = b); };
+
+async function call(body) {
+  const r = await fetch("/api/lab-run", { method: "POST", headers: { "content-type": "application/json", "x-lab-key": labKey || "" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+async function runUseCases(ids) {
+  const models = chosen();
+  if (!models.length) return log("Choose at least one model.");
+  lock(true);
+  const jobs = ids.flatMap(id => DATA.useCases.find(u => u.id === id).cases.map(c => ({ uc: id, c: c.id, t: c.title })));
+  let done = 0, failed = 0;
+  log(`Running ${jobs.length} test cases on ${models.length} models…`);
+  const worker = async () => {
+    while (jobs.length) {
+      const j = jobs.shift();
+      try {
+        const r = await call({ useCase: j.uc, caseId: j.c, models });
+        log(`${j.uc} · ${j.t}: ` + r.results.map(x => `${x.label} ${x.error ? "error" : x.pass ? "✓" : "✗"}`).join(", "));
+      } catch (e) {
+        failed++; log(`${j.uc} · ${j.t}: ${e.message}`);
+        if (/lab key|switched on/i.test(e.message)) { jobs.length = 0; }
+      }
+      done++; $("prog").style.width = (done / (done + jobs.length)) * 100 + "%";
+      if (done % 3 === 0) { await load(); }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  await load();
+  log(failed ? `Finished with ${failed} failed request(s).` : "Finished. The blueprint and scorecards are updated.");
+  lock(false);
+}
+$("runOne").addEventListener("click", () => !running && runUseCases([current]));
+$("runAll").addEventListener("click", () => !running && runUseCases(DATA.useCases.map(u => u.id)));
+$("clear").addEventListener("click", async () => {
+  if (running) return;
+  try { await call({ useCase: current, reset: true }); log(`Cleared results for ${current}.`); await load(); } catch (e) { log(e.message); }
+});
+
+load();
+}
+</script>
+</body>
+</html>
