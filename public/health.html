@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model health and failover · Applied AI Lab</title>
+<meta name="description" content="Daily health checks on each banking AI job's chosen model, with automatic failover to a model from another lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6eef1);--sea:light-dark(#bfe3ee,#173847);--card:light-dark(#ffffff,#122a35);--line:light-dark(#d9e3e6,#25485a);--mute:light-dark(#4d6470,#9db4bf);--acc:#d6127e;--ok:light-dark(#0f6b87,#7fd0ea);--warn:light-dark(#9a5b00,#f0b45a)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1}
+button,select,input{font:inherit;font-size:15px;color:inherit}
+button{min-height:44px;border-radius:10px;border:2px solid var(--ink);background:transparent;padding:6px 14px;font-weight:600;cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+select,input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+code,.mono{font-family:"Overpass Mono",ui-monospace,Menlo,monospace}
+.mute{color:var(--mute)}.small{font-size:14px}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px max(4vw,16px);background:var(--sea)}
+.top h1{font-size:clamp(26px,3.4vw,38px);font-weight:800}
+.top p{margin:8px 0 0;max-width:76ch}
+.top nav{margin-top:12px;display:flex;gap:18px;flex-wrap:wrap;font-weight:600}
+.top a{color:inherit}
+.facts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.facts span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600}
+</style>
+<header class="top">
+ <h1>Model health and failover</h1>
+ <p>Every day, a sample of each job's tests re-runs on its chosen model and its fallback. If the chosen model fails twice in a row or stops answering, the job switches to the fallback from another lab by itself, and switches back once it recovers.</p>
+ <div class="facts"><span id="sched">Daily at 05:00 UTC</span><span id="last">Last check: none yet</span><span>Apps ask <code>/api/route?useCase=…</code> which model to call</span></div>
+ <nav><a href="/">Lab results</a><a href="/demo.html">Live run</a><a href="/audit.html">Audit trail</a></nav>
+</header>
+
+<style>
+main{padding:24px max(4vw,16px) 48px;display:grid;gap:28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.uc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.uc.failed-over,.uc.needs-human{border:2px solid var(--acc)}
+.uc.watching{border:2px solid var(--warn)}
+.uc header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.uc h3{font-size:18px;font-weight:800}
+.badge{font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;white-space:nowrap;background:var(--line)}
+.badge.healthy{background:var(--ok);color:var(--bg)}.badge.watching{background:var(--warn);color:#fff}
+.badge.failed-over,.badge.needs-human{background:var(--acc);color:#fff}
+.now{font-size:13px;color:var(--mute);font-weight:600}
+.now b{display:block;font-size:20px;color:var(--ink)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.row .who{min-width:0;flex:1 1 120px}
+.dots{display:flex;gap:4px}
+.dot{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;cursor:help}
+.dot.p{background:var(--ok)}.dot.f{background:var(--acc)}.dot.d{background:var(--warn)}
+.why{font-size:14px;margin:0}
+.alerts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.alerts li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:15px}
+.empty{padding:20px;border:2px dashed var(--line);border-radius:14px;color:var(--mute)}
+details.owner{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+details.owner summary{cursor:pointer;font-weight:800;font-size:18px;min-height:32px}
+.orow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#log{font:13px/1.5 "Overpass Mono",monospace;background:var(--bg);border-radius:10px;padding:10px;margin-top:12px;white-space:pre-wrap;max-height:240px;overflow:auto}
+</style>
+<main>
+ <section><h2 style="font-size:24px;margin-bottom:12px">Jobs and the model serving each now</h2><div class="grid" id="grid"><p class="mute">Loading…</p></div></section>
+ <section><h2 style="font-size:24px;margin-bottom:12px">Status changes</h2><ul class="alerts" id="alerts"></ul></section>
+ <details class="owner">
+  <summary>Owner controls</summary>
+  <p class="small mute">A health check runs about 14 tests on real models and costs a few cents. A failover drill costs nothing: it records a simulated outage of a job's chosen model, so you can watch the switch, then end it.</p>
+  <div class="orow"><input type="password" id="key" placeholder="Lab key" autocomplete="off" style="flex:1 1 220px"><button id="useKey">Use key</button></div>
+  <div class="orow"><button class="go" id="check">Run health check now</button></div>
+  <div class="orow"><select id="drillUc" aria-label="Use case for the drill"></select><button id="drillStart">Start failover drill</button><button id="drillEnd">End all drills</button></div>
+  <div id="log">Ready.</div>
+ </details>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const when = iso => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dots = list => list.length ? `<span class="dots">${list.slice().reverse().map(c => `<span class="dot ${c.drill ? "d" : c.pass ? "p" : "f"}" title="${esc(when(c.at))} · ${esc(c.drill ? "Failover drill: simulated outage" : (c.caseTitle || "") + ": " + (c.error || c.detail || (c.pass ? "passed" : "failed")))}">${c.pass ? "✓" : "✗"}</span>`).join("")}</span>` : '<span class="mute">no checks yet</span>';
+
+async function load() {
+  const j = await (await fetch("/api/health", { cache: "no-store" })).json();
+  $("sched").textContent = j.schedule;
+  $("last").textContent = j.lastCheck ? `Last check: ${when(j.lastCheck)}` : "Last check: none yet";
+  $("grid").innerHTML = j.useCases.map(u => {
+    if (!u.pick) return `<article class="uc"><header><h3>${esc(u.title)}</h3><span class="badge">${esc(u.label)}</span></header><p class="why mute">${esc(u.reason || "Run the benchmark first to choose a model.")}</p></article>`;
+    return `<article class="uc ${u.state}"><header><h3>${esc(u.title)}</h3><span class="badge ${u.state}">${esc(u.label)}${u.drill ? " · drill" : ""}</span></header>
+      <div class="now">Serving now<b>${u.active ? `${esc(u.active.label)} <span class="small mute">${esc(u.active.lab)}</span>` : "Routed to people"}</b></div>
+      <div class="row"><span class="who">Chosen: <b>${esc(u.pick.label)}</b></span>${dots(u.pickChecks)}</div>
+      ${u.fallback ? `<div class="row"><span class="who">Fallback: <b>${esc(u.fallback.label)}</b></span>${dots(u.fallbackChecks)}</div>` : '<div class="row mute">No fallback from another lab</div>'}
+      <p class="why">${esc(u.reason)}</p><p class="why small mute">Next check uses: ${esc(u.nextCase)}</p></article>`;
+  }).join("");
+  $("alerts").innerHTML = j.alerts.length ? j.alerts.map(a => `<li><b>${esc(a.title)}</b>: ${esc(a.from)} → <b>${esc(a.to)}</b>. Now served by ${esc(a.active)}. <span class="small mute">${esc(when(a.at))} · ${esc(a.note || "")}</span><br><span class="small">${esc(a.reason)}</span></li>`).join("") : '<li class="empty">No status changes yet. They appear here when a job switches models or recovers.</li>';
+  $("drillUc").innerHTML = j.useCases.filter(u => u.pick).map(u => `<option value="${esc(u.id)}">${esc(u.title)}</option>`).join("") || "<option value=''>Benchmark first</option>";
+}
+
+const log = m => { const el = $("log"); el.textContent = (el.textContent === "Ready." ? "" : el.textContent + "\n") + m; el.scrollTop = el.scrollHeight; };
+$("key").value = store.get("lab-key") || "";
+$("useKey").onclick = () => { store.set("lab-key", $("key").value.trim()); log("Lab key saved in this browser."); };
+async function call(body) {
+  const r = await fetch("/api/health-check", { method: "POST", headers: { "content-type": "application/json", "x-lab-key": store.get("lab-key") || "" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: r.statusText }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const busy = b => ["check", "drillStart", "drillEnd"].forEach(id => $(id).disabled = b);
+$("check").onclick = async () => {
+  busy(true); log("Running the health check on real models (about a minute)…");
+  try { const j = await call({}); log(j.checked ? `${j.passed} of ${j.checked} checks passed · cost $${j.costUsd.toFixed(4)}` : j.note);
+    (j.results || []).filter(r => !r.pass).forEach(r => log(`  ✗ ${r.useCase} · ${r.label}: ${r.error || r.detail}`)); j.alerts?.forEach(a => log(`  ! ${a.title}: ${a.from} → ${a.to}`)); }
+  catch (e) { log(e.message); }
+  busy(false); load();
+};
+$("drillStart").onclick = async () => {
+  busy(true);
+  try { const j = await call({ drill: "start", useCase: $("drillUc").value }); log(`Drill started: ${j.status.reason}`); } catch (e) { log(e.message); }
+  busy(false); load();
+};
+$("drillEnd").onclick = async () => {
+  busy(true);
+  try { const j = await call({ drill: "end" }); log(`Drills ended.${j.alerts.length ? " " + j.alerts.map(a => `${a.title}: back to ${a.active}`).join("; ") : ""}`); } catch (e) { log(e.message); }
+  busy(false); load();
+};
+load().catch(e => { $("grid").innerHTML = `<p>Couldn't load health: ${esc(e.message)}</p>`; });
+}
+</script>
+</body>
+</html>
