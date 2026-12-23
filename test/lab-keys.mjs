@@ -20,7 +20,7 @@ for (const uc of USE_CASES) {
     } else {
       let perfect = c.gold;
       if (uc.id === "policy_qa") perfect = { covered: c.gold.covered, answer: c.gold.covered ? c.gold.facts.map(f => f[0]).join(" ") : "Not covered by the policy.", section: "1" };
-      if (uc.id === "summary") perfect = { issue: c.gold.facts.map(f => f[0]).join("; "), customer_request: "", actions_taken: [], next_step: "", sentiment: c.gold.sentiment };
+      if (uc.id === "summary") perfect = { issue: c.gold.facts.map(f => f[0]).join("; "), customer_request: "", actions_taken: [], next_step: "", sentiment: [].concat(c.gold.sentiment)[0] };
       r = uc.score(c, perfect);
       wrong = uc.score(c, uc.id === "policy_qa" ? { covered: !c.gold.covered, answer: "about 7 percent" } : {});
     }
